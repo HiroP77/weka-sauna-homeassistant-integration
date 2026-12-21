@@ -1,8 +1,10 @@
 # Weka Sauna HomeAssistant Integration
 
-Ziel dieses Projekts ist es, eine Sauna mit dem **WEKA IR/Sauna/Farblicht-Modulsystem**
+Ziel dieses Projekts ist es, den **Status** einer Sauna mit dem **WEKA IR/Sauna/Farblicht-Modulsystem**
 (Bedieneinheit MS-BD1, Ofensteuerung MS-OS1, Verdampfer MS-VD1, Farbvision MS-FV1;
-Elektronik von Klein-Elektronik) komplett über **Home Assistant** steuern zu können.
+Elektronik von Klein-Elektronik) in **Home Assistant anzuzeigen**, zum Beispiel
+Temperatur, Licht sowie Ofen- und Verdampferstatus. Eine **Steuerung** der Sauna
+ist bewusst **kein Ziel**: Der Sniffer liest den Bus nur mit und sendet nichts.
 
 **Stand: früh.** Das Protokoll des RS485-Busses ist nur teilweise bekannt, und
 die Firmware ist noch nicht an einer echten Anlage getestet. Es gibt bisher
