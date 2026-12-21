@@ -13,6 +13,16 @@ keine eigenen Mitschnitte. Aktuell besteht das Projekt aus:
 - Werkzeugen zum Aufzeichnen und Auswerten der Mitschnitte,
 - Notizen zum Bus und eine erste Auswertung eines fremden Mitschnitts.
 
+## Entstehung
+
+Dieses Projekt entsteht **mit massiver Unterstützung von
+[Claude Code](https://claude.com/claude-code)** (KI-Assistent von Anthropic). Der
+Bus der Steuerung ist vom Hersteller nicht dokumentiert und muss sehr aufwändig per
+Reverse Engineering entschlüsselt werden. Claude Code hilft dabei bei der Recherche,
+bei der Auswertung der Mitschnitte sowie bei Firmware, Werkzeugen und Dokumentation.
+Alle Annahmen zum Protokoll gelten deshalb erst dann als belegt, wenn sie sich an
+Mitschnitten einer echten Anlage bestätigt haben.
+
 ## Inhalt
 
 | Ordner | Inhalt |
