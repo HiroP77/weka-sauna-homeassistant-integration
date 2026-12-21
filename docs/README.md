@@ -45,7 +45,7 @@ Bedieneinheit den Timer selbst führt.
   nicht ungeprüft an den Atom legen. Vor dem Anschließen der Tail485 prüfen,
   ob sie einen eigenen Abschlusswiderstand hat (kein dritter Abschluss!).
 
-## Recherche (Stand 2026-12-17)
+## Recherche (Stand 2026-12-21)
 
 Zu genau dieser Anlage (WEKA / Klein-Elektronik) gibt es öffentlich nur ein
 Projekt: [jokrug/SaunasteuerungRS485Protokoll](https://github.com/jokrug/SaunasteuerungRS485Protokoll),
@@ -56,7 +56,8 @@ README stammt:
 
 - 38400 Baud 8N1, binäres Protokoll
 - RJ10-Belegung: 1 Masse, 2/3 RS485, 4 +12 V
-- Blöcke zu 117 und 40 Bytes, Start `0x84`, Ende `0x80`
+- Blöcke zu 117 und 40 Bytes, Start `0x84`, Ende `0x80` (`0x84` ist laut neueren
+  Berichten die Moduladresse des Ofens, siehe „Protokollstand“)
 - Der Sender schickt ein oder zwei Bytes, der Empfänger quittiert mit `0x06`
   (ACK). Die `0x80` wird nicht quittiert.
 
@@ -64,8 +65,12 @@ Der letzte Punkt wäre nur für ein späteres Senden wichtig (kein Ziel): Es ist
 Byte-für-Byte-Dialog mit Quittungen und kein einfaches Telegramm. Einschleusen
 oder Man-in-the-Middle wird dadurch zeitkritischer.
 
-Weitere Treffer zum WEKA-Protokoll gibt es nicht, auch keine
-Home-Assistant-Integration. Die Foren-Threads zu „Sauna RS485“ betreffen
+Weitere Treffer zum WEKA-Protokoll gibt es nicht. Eine Ausnahme ist der Bericht
+von tomsa86 im Issue #1 von jokrug (2026-12-21): Er hat die Anlage mit einem
+ESP32 am freien RJ10-Anschluss der Farbvision in Home Assistant eingebunden und
+Module und Register entschlüsselt, siehe „Protokollstand“. Er bietet sein
+Python-Skript, seinen Arduino-Code und seine Mitschnitte an, veröffentlicht hat
+er sie bisher nicht. Die Foren-Threads zu „Sauna RS485“ betreffen
 Sentiotec/Abatec mit einem offiziellen Textprotokoll und helfen hier nicht.
 
 Brauchbar als Vorlage für die Firmware:
@@ -97,40 +102,61 @@ Mitschnitten suchen können:
 - Bei Störungen zeigt die Bedieneinheit pro Gerät auch Betriebsstunden und
   Anwendungszahl an. Diese Werte laufen also vermutlich auch über den Bus.
 
-## Auswertung des jokrug-Dumps (2026-12-21)
+## Protokollstand (2026-12-21)
 
-Datei: `recherche/jokrug/SaunasteuerungRS485Protokoll-main/PowerUpHexdump.txt`
-(CC0, 467 Zeilen, vier Überschriften: Power-Up, Switch on, Schalte Licht, Licht).
-Ausgewertet mit `tools/frames.py --decode` und `--channels`.
+Quellen: der Dump von jokrug, den wir mit `tools/frames.py` selbst ausgewertet
+haben (`recherche/jokrug/SaunasteuerungRS485Protokoll-main/PowerUpHexdump.txt`,
+CC0, vier Überschriften: Power-Up, Switch on, Schalte Licht, Licht), und der
+Bericht von **tomsa86** im
+[Issue #1](https://github.com/jokrug/SaunasteuerungRS485Protokoll/issues/1)
+vom 2026-12-21. Dessen Angaben haben wir **nicht** an einer eigenen Anlage
+geprüft. Wo der Dump sie bestätigt, steht es dabei.
 
 **Aufbau.** Nach dem Entfernen der ACKs (`06` nach jedem Byte außer `80`) sind
 fast alle Telegramme 7 Bytes lang:
 
-    84  0C 02  KK  0F|0E  WW  80
+    ADR  0C 02  REG  TYP  WERT  80
 
-- `0C 02` ist immer gleich.
-- `KK` ist ein Kanal oder Register (08, 09, 0A, 30–34, 39, 3F, 42), `WW` der
-  Wert dazu.
-- Das Byte `0F`/`0E` hängt nur vom Kanal ab, nicht vom Wert (`0E` bei 30, 33,
-  3F, sonst `0F`). Eine Prüfsumme ist nicht zu erkennen.
+- `ADR` ist die **Moduladresse**: `84` Ofen, `88` Verdampfer, `90` Farbvision
+  (nach tomsa86). Das erste Byte ist also kein reines Startzeichen, wie die
+  jokrug-README nahelegt. Im jokrug-Dump kommt nur `84` vor.
+- `0C 02` ist der übliche Header. Beim Abschalten der Sauna kommen laut
+  tomsa86 Telegramme mit `0D 01`, vielleicht interne Betriebszähler.
+- `REG` ist das Register, `WERT` der Wert dazu.
+- `TYP` (`0F` oder `0E`) hängt vom Register ab, nicht vom Wert. Im Dump passt
+  das zu tomsa86s Tabelle. Eine Prüfsumme ist nicht zu erkennen.
 - Die Telegramme laufen reihum und wiederholen sich ständig. Das sieht nach
   zyklischem Statusbetrieb aus, nicht nach einzelnen Befehlen.
 
-**Welche Kanäle wann auftauchen**
+**Register nach tomsa86** (alle Angaben hexadezimal):
 
-| Zustand | Kanäle im Umlauf |
-|---|---|
-| Power-Up / Standby | 08, 0A, 34 |
-| „Switch on“ | zusätzlich 09, 39, 3F |
-| „Schalte Licht“ / „Licht“ | zusätzlich 30, 31, 32, 33, 42 |
+| Modul | REG | TYP | Bedeutung | Im jokrug-Dump |
+|---|---|---|---|---|
+| Ofen | 0A | 0F | Kabinenbeleuchtung | passt: wechselt `00`/`02` |
+| Ofen | 34 | 0F | Sternenhimmel | passt: wechselt `00`/`02` |
+| Ofen | 30 | 0E | Ist-Temperatur in °C | passt: `12`/`13` = 18/19 °C |
+| Ofen | 31 | 0F | Soll-Temperatur in °C | passt: `23` = 35 °C |
+| Verdampfer | 40 | 0F | Feuchtestufe × 10 (Stufe 1–10 → 10–100) | nicht im Dump |
+| Farbvision | 50 | 0F | Farbwechselintervall in Minuten | nicht im Dump |
+| Farbvision | 51 / 52 | 0F | Überblendungsdauer, Sekunden- / Minutenanteil (51 zählt bis 59, dann 52 +1) | nicht im Dump |
+| Farbvision | 53–56 | 0E | Intensität Rot / Gelb / Grün / Blau, Wert 0–40 | nicht im Dump |
+| Farbvision | 57, 5A, FF | 0F | Farbauswahl als Bitmaske (vermutet: `01` Rot, `02` Gelb, `04` Grün, `08` Blau, `10` Weiß) | nicht im Dump |
 
-Beobachtete Werte: Kanal 08 steht im Standby auf `02`, nach dem Einschalten auf
-`04`, im Lichtbetrieb wechselt er zwischen `02` und `09`. Kanal 34 und 0A
-wechseln zwischen `00` und `02`. Kanal 32 steht auf `FF`, Kanal 31 auf `23`.
-Was die Werte bedeuten, ist **nicht belegt**. Dass `FF` eine Helligkeit ist und
-30–33 zur Farbvision gehören, ist nur eine Vermutung.
+**Noch offen**
 
-**Auffälligkeiten**
+- **Heizungsstatus:** tomsa86 sieht, dass sich die Register `33` und `42` bei
+  Ofen und Verdampfer gegenseitig beeinflussen, vermutlich die Abstimmung
+  zwischen beiden. Im Dump steht Ofen `33` auf `02` und `42` auf `00`.
+- **Restlaufzeit der Sauna:** Laut tomsa86 ändert sich beim Verkürzen der
+  Laufzeit nichts im Mitschnitt, der Timer liegt vermutlich in der
+  Bedieneinheit. Das heißt, die Restlaufzeit ist über den Bus wohl nicht
+  lesbar.
+- **Weitere Register im Dump ohne bekannte Bedeutung:** Ofen `08` (`02` im
+  Standby, `04` nach dem Einschalten, im Lichtbetrieb `02`/`09`), `09` (`05`),
+  `32` (`FF`), `39` (`0A`, dann `32`), `3F` (`00`). Mit Home Assistant als Ziel
+  sind sie interessant, falls dort z. B. der Ofenstatus steckt.
+
+**Auffälligkeiten im Dump**
 
 - Nach dem Telegramm `3F 0E 00` folgt im Lichtbetrieb ein einzelnes Byte `C1`
   hinter dem `80`.
@@ -143,14 +169,16 @@ Was die Werte bedeuten, ist **nicht belegt**. Dass `FF` eine Helligkeit ist und
 
 - Keine Zeitstempel, also kein Timing.
 - Keine Angabe, wer sendet und wer quittiert.
+- Nur Telegramme an den Ofen (`84`), keine an Verdampfer oder Farbvision.
 - Die 117- und 40-Byte-Blöcke aus der jokrug-README kommen nicht vor. Entweder
   gehören sie zu einer anderen Situation, oder die README beschreibt etwas
   anderes.
 - Kommentiert sind nur die vier Abschnitte, nicht einzelne Bedienschritte.
 
 Folgerung für unsere Mitschnitte: Zeitstempel mitschreiben (macht `capture.py`
-schon) und bei jeder Bedienung eine Markierung setzen. Die Annahmen oben sind
-erst bestätigt, wenn sie sich an eigenen Mitschnitten wiederfinden.
+schon) und bei jeder Bedienung eine Markierung setzen. Alle Angaben von
+tomsa86 sind erst bestätigt, wenn sie sich an eigenen Mitschnitten
+wiederfinden.
 
 ## Zurückgestellt: Steuern und Display-Synchronisation
 
